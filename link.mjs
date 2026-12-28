@@ -10,7 +10,7 @@ const same = (a, b) => !!a && !!b && a.length === b.length && timingSafeEqual(Bu
 // `origin` is the only site that may connect. `poll` is how long a request waits
 // for a command, and `grace` how long the tab may be away, as in a reload.
 export async function createLink({ origin, poll = 25000, grace = 5000 }) {
-  let key, session, waiting, lost, arrive, next = 0;
+  let key, session, waiting, lost, arrive, next = 0, patience = grace;
   const queue = [], pending = new Map();
   const connected = () => !!session && (!!waiting || !!lost);
 
@@ -23,7 +23,7 @@ export async function createLink({ origin, poll = 25000, grace = 5000 }) {
   }
   function away() {
     clearTimeout(lost);
-    lost = setTimeout(() => drop('The simulator tab was closed or disconnected.'), grace);
+    lost = setTimeout(() => drop('The simulator tab was closed or disconnected.'), patience);
   }
   function deliver() {
     if (!waiting || !queue.length) return;
@@ -75,6 +75,7 @@ export async function createLink({ origin, poll = 25000, grace = 5000 }) {
       if (!same(token, key) && !same(token, session)) return send(response, 403);
       if (same(token, key)) key = undefined;
       release();
+      patience = grace;
       session = secret();
       away();
       send(response, 200, { session });
@@ -115,6 +116,15 @@ export async function createLink({ origin, poll = 25000, grace = 5000 }) {
     },
     arrival(ms) {
       if (connected()) return Promise.resolve(true);
+      return new Promise(resolve => {
+        const timer = setTimeout(() => { arrive = undefined; resolve(false); }, ms);
+        arrive = () => { clearTimeout(timer); arrive = undefined; resolve(true); };
+      });
+    },
+    // The tab is going to another page of the site, which connects again when it is ready.
+    moved(ms) {
+      patience = ms + 60000; // A slow page may still arrive after the answer.
+      away();
       return new Promise(resolve => {
         const timer = setTimeout(() => { arrive = undefined; resolve(false); }, ms);
         arrive = () => { clearTimeout(timer); arrive = undefined; resolve(true); };

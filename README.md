@@ -1,23 +1,29 @@
 # arduino-simulator-mcp
 
-An MCP server that connects an AI assistant to the [Arduino simulator of luisllamas.es](https://www.luisllamas.es/en/arduino-simulator/). The assistant writes the sketch, wires the components, runs it in a tab of your browser and reads the result, while you watch.
+An MCP server that connects an AI assistant to the [Arduino simulator of luisllamas.es](https://www.luisllamas.es/en/arduino-simulator/). Tell it "make the robot look left": the assistant writes the sketch, runs it in a tab of your browser, sees how the robot moved and fixes it, while you watch. It also wires and tests circuits.
+
+Try, in a new session of your assistant:
+
+- *With the arduino-simulator MCP, make the two-wheeled robot look left.*
+- *Now make it drive forward and, if it sees something close, turn right.*
+- *Program the mouse to pass the first challenge of the maze. Try until it does.*
 
 Needs Node.js 18 or later and a browser. Tested with Chrome.
 
 ## Install
 
-Antigravity CLI: `agy mcp add arduino-simulator -- npx -y https://github.com/luisllamasbinaburo/arduino-simulator-mcp/releases/download/v0.1.0/arduino-simulator-mcp-0.1.0.tgz`
+Antigravity CLI: `agy mcp add arduino-simulator -- npx -y https://github.com/luisllamasbinaburo/arduino-simulator-mcp/releases/download/v0.2.0/arduino-simulator-mcp-0.2.0.tgz`
 
-Claude Code: `claude mcp add arduino-simulator -s user -- npx -y https://github.com/luisllamasbinaburo/arduino-simulator-mcp/releases/download/v0.1.0/arduino-simulator-mcp-0.1.0.tgz`
+Claude Code: `claude mcp add arduino-simulator -s user -- npx -y https://github.com/luisllamasbinaburo/arduino-simulator-mcp/releases/download/v0.2.0/arduino-simulator-mcp-0.2.0.tgz`
 
-Codex: `codex mcp add arduino-simulator -- npx -y https://github.com/luisllamasbinaburo/arduino-simulator-mcp/releases/download/v0.1.0/arduino-simulator-mcp-0.1.0.tgz`
+Codex: `codex mcp add arduino-simulator -- npx -y https://github.com/luisllamasbinaburo/arduino-simulator-mcp/releases/download/v0.2.0/arduino-simulator-mcp-0.2.0.tgz`
 
 Other applications:
 
 ```json
 {
   "mcpServers": {
-    "arduino-simulator": { "command": "npx", "args": ["-y", "https://github.com/luisllamasbinaburo/arduino-simulator-mcp/releases/download/v0.1.0/arduino-simulator-mcp-0.1.0.tgz"] }
+    "arduino-simulator": { "command": "npx", "args": ["-y", "https://github.com/luisllamasbinaburo/arduino-simulator-mcp/releases/download/v0.2.0/arduino-simulator-mcp-0.2.0.tgz"] }
   }
 }
 ```
@@ -30,10 +36,12 @@ The browser may ask whether the site can reach your computer. Accept it: that is
 
 | Tool | What it does |
 | --- | --- |
+| `list_machines`, `open_machine` | Robots and machines of the [project lab](https://www.luisllamas.es/en/project-lab/), with their wiring |
+| `try_challenge` | Tries the sketch on a challenge and says why it fails |
 | `run_sketch` | Compiles and runs a sketch, with its components |
-| `read_output` | Serial output and activity of the pins |
+| `read_output` | Serial output, activity of the pins and movement of the robot |
 | `send_serial` | Writes to the serial port |
-| `set_inputs`, `press_button` | Move the controls of the circuit |
+| `set_inputs`, `press_button` | Move the controls of the circuit or the machine |
 | `read_code` | Code and circuit, with your changes |
 | `list_components` | Components, pins and libraries |
 | `screenshot` | Picture of the 3D view |

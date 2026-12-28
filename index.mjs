@@ -15,10 +15,40 @@ const milliseconds = {
 };
 const tools = [
   {
+    name: 'list_machines',
+    description: 'Robots and machines of the lab that a sketch can move in 3D in front of the user: wheeled and legged robots, arms, a line follower, a maze mouse, a lift, a drone test bench and more. ' +
+      'Call it when the user talks about a robot or a machine. For circuits with loose components, use run_sketch in the simulator.',
+    inputSchema: { type: 'object', additionalProperties: false, properties: {} },
+    command: () => ({ do: 'machines' }),
+  },
+  {
+    name: 'open_machine',
+    description: 'Open a machine of the lab in the tab of the user, or "simulator" to go back to building circuits. ' +
+      'Returns its wiring, controls, scenarios, challenges and the code in its editor, which shows how to drive it. Then program it with run_sketch.',
+    inputSchema: {
+      type: 'object', required: ['machine'], additionalProperties: false,
+      properties: {
+        machine: { type: 'string', maxLength: 40, description: 'Its key in list_machines, such as 2wd.' },
+        scenario: { type: 'integer', minimum: 1, maximum: 50, description: 'Number of the scenario. Leave it out for the usual one.' },
+      },
+    },
+    command: ({ machine, scenario }) => ({ do: 'open', machine, scenario }),
+  },
+  {
+    name: 'try_challenge',
+    description: 'Try the running sketch on a challenge of the open machine. Says whether it passes, or why it fails, while the user watches the attempt. ' +
+      'If it fails, improve the sketch with run_sketch and try again.',
+    inputSchema: {
+      type: 'object', required: ['challenge'], additionalProperties: false,
+      properties: { challenge: { type: 'integer', minimum: 1, maximum: 50, description: 'Its number in open_machine.' } },
+    },
+    command: ({ challenge }) => ({ do: 'challenge', number: challenge }),
+  },
+  {
     name: 'run_sketch',
-    description: 'Compile an Arduino UNO sketch and run it in the simulator, in front of the user. Opens the simulator in the browser if needed. ' +
+    description: 'Compile an Arduino UNO sketch and run it in the simulator or in the machine that is open, in front of the user. Opens the simulator in the browser if needed. ' +
       'It replaces the code in the editor: call read_code first if the user may have edited it. ' +
-      'Returns compile errors with their line, or the serial output and the activity of the pins. The program keeps running afterwards.',
+      'Returns compile errors with their line, or the serial output and the activity of the pins. With a machine, returns how it moved and what it measured. The program keeps running afterwards.',
     inputSchema: {
       type: 'object', required: ['code'], additionalProperties: false,
       properties: {
@@ -42,7 +72,7 @@ const tools = [
   },
   {
     name: 'read_output',
-    description: 'Serial output since the last answer, and the activity of the pins, of the sketch that is running. If an answer says loading or compiling, call this to wait for the program.',
+    description: 'Serial output since the last answer, and the activity of the pins or the movement of the machine, of the sketch that is running. If an answer says loading or compiling, call this to wait for the program.',
     inputSchema: { type: 'object', additionalProperties: false, properties: { run_ms: { ...milliseconds, default: 0 } } },
     command: ({ run_ms = 0 }) => ({ do: 'read', ms: run_ms }),
   },
@@ -69,7 +99,7 @@ const tools = [
   },
   {
     name: 'set_inputs',
-    description: 'Move the controls of the circuit, such as the dial of a potentiometer or the temperature of a sensor, and return how the sketch reacts.',
+    description: 'Move the controls of the circuit or of the machine, such as the dial of a potentiometer or the grip of the wheels, and return how the sketch reacts.',
     inputSchema: {
       type: 'object', required: ['inputs'], additionalProperties: false,
       properties: {
@@ -90,16 +120,17 @@ const tools = [
   },
   {
     name: 'press_button',
-    description: 'Press and release a button, or that of a PIR, keypad or infrared remote, and return how the sketch reacts.',
+    description: 'Press and release a button of the circuit or of the machine, or that of a PIR, keypad or infrared remote, and return how the sketch reacts.',
     inputSchema: {
       type: 'object', additionalProperties: false,
       properties: {
         component: { type: 'integer', minimum: 0, maximum: 7, description: 'Its position in the list of components. Leave it out if the circuit has no such list.' },
+        control: { type: 'string', maxLength: 40, description: 'In a machine, its control with a button.' },
         hold_ms: { ...milliseconds, minimum: 1, default: 100, description: 'Simulated milliseconds that it stays pressed.' },
         run_ms: { ...milliseconds, default: 500 },
       },
     },
-    command: ({ component, hold_ms = 100, run_ms = 500 }) => ({ do: 'press', component, hold: hold_ms, ms: run_ms }),
+    command: ({ component, control, hold_ms = 100, run_ms = 500 }) => ({ do: 'press', component, control, hold: hold_ms, ms: run_ms }),
   },
   {
     name: 'screenshot',
@@ -161,7 +192,12 @@ function use({ name, arguments: input = {} } = {}) {
       const start = Date.now();
       await connect();
       const limit = Math.max(20000, 45000 - (Date.now() - start));
-      const result = await link.call({ ...tool.command(input), limit }, limit + 5000);
+      const order = { ...tool.command(input), limit };
+      let result = await link.call(order, limit + 5000);
+      if (result?.moving) {
+        if (!await link.moved(limit)) throw Error('The page of the machine is taking long to open. Call open_machine again to wait for it.');
+        result = await link.call(order, limit + 5000);
+      }
       if (result?.image) return { content: [{ type: 'image', data: result.image, mimeType: result.type }] };
       return { content: [{ type: 'text', text: JSON.stringify(result, null, 1) }], ...result?.status === 'compile_error' && { isError: true } };
     } catch (error) {
@@ -177,8 +213,9 @@ const methods = {
   initialize: ({ protocolVersion } = {}) => ({
     protocolVersion: versions.includes(protocolVersion) ? protocolVersion : versions[0],
     capabilities: { tools: {} },
-    serverInfo: { name: 'arduino-simulator', version: '0.1.0' },
-    instructions: 'Arduino UNO simulator that the user watches in the browser. Run the sketch with its components, read the result and fix it until it works. The programs are simulated, so say so when a real board could differ.',
+    serverInfo: { name: 'arduino-simulator', version: '0.2.0' },
+    instructions: 'Arduino UNO simulator and lab of robots that the user watches in the browser. For a circuit, run the sketch with its components. For a robot or a machine, open it and program it: ' +
+      'when the user says what it should do, write the sketch, run it and check in the answer that it moved that way. Each new request changes the sketch that is already there. Read the result and fix it until it works. The programs are simulated, so say so when a real board could differ.',
   }),
   ping: () => ({}),
   'tools/list': () => ({ tools: tools.map(({ command, ...tool }) => tool) }),

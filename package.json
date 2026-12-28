@@ -1,0 +1,15 @@
+{
+  "name": "arduino-simulator-mcp",
+  "version": "0.1.0",
+  "description": "MCP server that lets an AI assistant write, wire, run and check Arduino sketches in a simulator open in your browser.",
+  "keywords": ["mcp", "model-context-protocol", "arduino", "simulator", "avr"],
+  "author": "Luis Llamas",
+  "license": "MIT",
+  "homepage": "https://www.luisllamas.es/en/arduino-simulator-mcp/",
+  "repository": { "type": "git", "url": "git+https://github.com/luisllamasbinaburo/arduino-simulator-mcp.git" },
+  "private": true,
+  "type": "module",
+  "bin": { "arduino-simulator-mcp": "index.mjs" },
+  "files": ["index.mjs", "link.mjs"],
+  "engines": { "node": ">=18" }
+}
